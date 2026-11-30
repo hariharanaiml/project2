@@ -16,6 +16,7 @@ import { MySkillsPage } from "@/pages/MySkillsPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { ProjectsPage } from "@/pages/ProjectsPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { RoadmapDashboardPage } from "@/pages/RoadmapDashboardPage";
 import { RoadmapSetupPage } from "@/pages/RoadmapSetupPage";
@@ -178,6 +179,14 @@ export default function App() {
             element={
               <ProtectedRoute requireOnboarded={true}>
                 <RoadmapTimelinePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/projects"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <ProjectsPage />
               </ProtectedRoute>
             }
           />
