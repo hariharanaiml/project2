@@ -31,10 +31,10 @@ const availableNavItems = [
   { to: "/skills", label: "Skill Intelligence", icon: Layers },
   { to: "/assessments", label: "Assessments", icon: ClipboardCheck },
   { to: "/roadmaps", label: "Learning Roadmap", icon: Map },
+  { to: "/projects", label: "Projects", icon: FolderKanban },
 ];
 
 const upcomingNavItems = [
-  { label: "Projects", icon: FolderKanban },
   { label: "Progress Analytics", icon: BarChart3 },
   { label: "Interview Preparation", icon: MessagesSquare },
 ];
@@ -61,6 +61,7 @@ function currentPageLabel(pathname: string) {
   if (pathname === "/roadmaps/setup") return "Create a roadmap";
   if (pathname.endsWith("/timeline")) return "Roadmap timeline";
   if (pathname.startsWith("/roadmaps")) return "Learning roadmap";
+  if (pathname === "/projects") return "Projects";
   if (pathname === "/profile") return "Settings";
   if (pathname === "/system") return "System status";
   if (pathname === "/login") return "Sign in";
