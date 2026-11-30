@@ -1,0 +1,57 @@
+# Operating System
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE and Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+secrets.*
+
+# Python backend
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# React frontend / Node
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+.nyc_output/
+.npm/
+*.local
+*.tsbuildinfo
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Docker local volumes
+postgres_data/
