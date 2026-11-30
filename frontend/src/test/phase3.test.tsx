@@ -201,7 +201,7 @@ describe("Phase 3 Roadmap Frontend Suite", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Full Stack Developer")).toBeInTheDocument();
-      expect(screen.getByText(/confirmed skill gaps for full stack developer/i)).toBeInTheDocument();
+      expect(screen.getByText(/skill coverage and gaps for full stack developer/i)).toBeInTheDocument();
     });
   });
 

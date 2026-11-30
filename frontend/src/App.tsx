@@ -5,6 +5,7 @@ import { PublicOnlyRoute } from "@/components/auth/PublicOnlyRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AuthProvider } from "@/context/AuthContext";
 import { AssessmentResultsPage } from "@/pages/AssessmentResultsPage";
+import { AssessmentsPage } from "@/pages/AssessmentsPage";
 import { CareerAssessmentPage } from "@/pages/CareerAssessmentPage";
 import { CareerDetailPage } from "@/pages/CareerDetailPage";
 import { CareerExplorePage } from "@/pages/CareerExplorePage";
@@ -97,6 +98,14 @@ export default function App() {
             element={
               <ProtectedRoute requireOnboarded={true}>
                 <CareerAssessmentPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/assessments"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <AssessmentsPage />
               </ProtectedRoute>
             }
           />

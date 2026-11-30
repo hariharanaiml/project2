@@ -39,6 +39,8 @@ export function RoadmapDashboardPage() {
   const [roadmap, setRoadmap] = useState<RoadmapDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [adapting, setAdapting] = useState(false);
+  const [pendingItemId, setPendingItemId] = useState<string | null>(null);
+  const [archiving, setArchiving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [selectedStatusTab, setSelectedStatusTab] = useState<"all" | "in_progress" | "pending" | "completed">("all");
@@ -46,8 +48,8 @@ export function RoadmapDashboardPage() {
   const [showHistory, setShowHistory] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
-  const loadRoadmap = async () => {
-    setLoading(true);
+  const loadRoadmap = async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
       const data = roadmapId ? await fetchRoadmapDetail(roadmapId) : await fetchActiveRoadmap();
       setRoadmap(data);
@@ -55,12 +57,12 @@ export function RoadmapDashboardPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load roadmap");
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadRoadmap();
+    void loadRoadmap();
   }, [roadmapId]);
 
   const toggleExpand = (itemId: string) => {
@@ -70,54 +72,52 @@ export function RoadmapDashboardPage() {
     }));
   };
 
-  const handleCompleteTask = async (item: RoadmapItem) => {
+  const runTaskUpdate = async (
+    item: RoadmapItem,
+    update: () => Promise<unknown>,
+    fallbackMessage: string
+  ) => {
+    if (pendingItemId) return;
+    setPendingItemId(item.id);
+    setError(null);
     try {
-      await completeTask(item.id);
-      await loadRoadmap();
+      await update();
+      await loadRoadmap(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to complete task");
+      setError(err instanceof Error ? err.message : fallbackMessage);
+    } finally {
+      setPendingItemId(null);
     }
   };
 
-  const handleStartTask = async (item: RoadmapItem) => {
-    try {
-      await updateTaskStatus(item.id, { status: "in_progress" });
-      await loadRoadmap();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to start task");
-    }
-  };
+  const handleCompleteTask = (item: RoadmapItem) =>
+    runTaskUpdate(item, () => completeTask(item.id), "Failed to complete task");
 
-  const handleSkipTask = async (item: RoadmapItem) => {
-    try {
-      await updateTaskStatus(item.id, {
-        status: "skipped",
-        skipped_reason: "Student decided to skip this task",
-      });
-      await loadRoadmap();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to skip task");
-    }
-  };
+  const handleStartTask = (item: RoadmapItem) =>
+    runTaskUpdate(item, () => updateTaskStatus(item.id, { status: "in_progress" }), "Failed to start task");
 
-  const handleReopenTask = async (item: RoadmapItem) => {
-    try {
-      await updateTaskStatus(item.id, { status: "pending" });
-      await loadRoadmap();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to reopen task");
-    }
-  };
+  const handleSkipTask = (item: RoadmapItem) =>
+    runTaskUpdate(
+      item,
+      () => updateTaskStatus(item.id, { status: "skipped", skipped_reason: "Student decided to skip this task" }),
+      "Failed to skip task"
+    );
+
+  const handleReopenTask = (item: RoadmapItem) =>
+    runTaskUpdate(item, () => updateTaskStatus(item.id, { status: "pending" }), "Failed to reopen task");
 
   const handleArchiveRoadmap = async () => {
-    if (!roadmap) return;
+    if (!roadmap || archiving) return;
+    setArchiving(true);
+    setError(null);
     try {
       const updated = await archiveRoadmap(roadmap.id);
       setRoadmap(updated);
       setConfirmArchive(false);
-      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to archive roadmap");
+    } finally {
+      setArchiving(false);
     }
   };
 
@@ -152,8 +152,22 @@ export function RoadmapDashboardPage() {
     );
   }
 
+  if (!loading && !roadmap && error && !error.toLowerCase().includes("no active")) {
+    return (
+      <Card className="mx-auto max-w-2xl" role="alert">
+        <div className="p-6 text-center">
+          <h2 className="text-lg font-semibold text-foreground">Roadmap unavailable</h2>
+          <p className="mt-2 text-sm text-muted-foreground">{error}</p>
+          <Button variant="outline" size="sm" className="mt-4" onClick={() => void loadRoadmap()}>
+            Try again
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
   // Empty state: no active roadmap
-  if (!loading && (!roadmap || error?.includes("No active roadmap"))) {
+  if (!loading && (!roadmap || error?.toLowerCase().includes("no active"))) {
     return (
       <div className="max-w-2xl mx-auto py-12 text-center">
         <div className="rounded-2xl border border-white/5 bg-navy-900/60 p-10 space-y-4">
@@ -186,7 +200,12 @@ export function RoadmapDashboardPage() {
   });
 
   return (
-    <div className="space-y-8 py-2">
+      <div className="space-y-8 py-2">
+      {error && (
+        <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          {error}
+        </div>
+      )}
       {/* Header Banner */}
       <section className="relative overflow-hidden rounded-2xl border border-white/5 bg-gradient-to-br from-primary/15 via-navy-800/40 to-transparent p-6 sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
@@ -221,7 +240,7 @@ export function RoadmapDashboardPage() {
               variant="outline"
               size="sm"
               onClick={handleAdaptRoadmap}
-              disabled={adapting}
+              disabled={adapting || pendingItemId !== null || archiving}
               className="w-full gap-1.5 text-xs"
             >
               <RotateCw className={`h-3.5 w-3.5 ${adapting ? "animate-spin" : ""}`} />
@@ -250,10 +269,11 @@ export function RoadmapDashboardPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={handleArchiveRoadmap}
+                    onClick={() => void handleArchiveRoadmap()}
+                    disabled={archiving}
                     className="flex-1 text-xs border-destructive/40 text-destructive hover:bg-destructive/10"
                   >
-                    Confirm Archive
+                    {archiving ? "Archiving…" : "Confirm Archive"}
                   </Button>
                   <Button
                     variant="ghost"
@@ -381,10 +401,11 @@ export function RoadmapDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div role="group" aria-label="Filter roadmap tasks" className="flex flex-wrap items-center gap-1.5">
           <Button
             variant={selectedStatusTab === "all" ? "default" : "outline"}
             size="sm"
+            aria-pressed={selectedStatusTab === "all"}
             onClick={() => setSelectedStatusTab("all")}
             className="text-xs"
           >
@@ -394,6 +415,7 @@ export function RoadmapDashboardPage() {
             variant={selectedStatusTab === "in_progress" ? "default" : "outline"}
             size="sm"
             onClick={() => setSelectedStatusTab("in_progress")}
+            aria-pressed={selectedStatusTab === "in_progress"}
             className="text-xs"
           >
             In Progress ({roadmap.stats.in_progress_items})
@@ -402,6 +424,7 @@ export function RoadmapDashboardPage() {
             variant={selectedStatusTab === "pending" ? "default" : "outline"}
             size="sm"
             onClick={() => setSelectedStatusTab("pending")}
+            aria-pressed={selectedStatusTab === "pending"}
             className="text-xs"
           >
             Pending ({roadmap.stats.pending_items})
@@ -410,6 +433,7 @@ export function RoadmapDashboardPage() {
             variant={selectedStatusTab === "completed" ? "default" : "outline"}
             size="sm"
             onClick={() => setSelectedStatusTab("completed")}
+            aria-pressed={selectedStatusTab === "completed"}
             className="text-xs"
           >
             Completed ({roadmap.stats.completed_items})
@@ -427,12 +451,13 @@ export function RoadmapDashboardPage() {
           return (
             <Card
               key={item.id}
+              aria-busy={pendingItemId === item.id}
               className={`border transition-all ${
                 isCompleted
-                  ? "border-emerald-500/20 bg-emerald-950/10"
+                  ? "border-emerald-200 bg-emerald-50"
                   : isInProgress
                   ? "border-primary/30 bg-primary/5 shadow-glow-sm"
-                  : "border-white/5 bg-navy-900/60"
+                  : "border-border bg-card"
               }`}
             >
               <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -483,27 +508,29 @@ export function RoadmapDashboardPage() {
                 </div>
 
                 {/* Task actions */}
-                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                <div className="flex flex-wrap items-center justify-end gap-2 shrink-0 self-end sm:self-center">
                   {!isCompleted && !isInProgress && (
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => handleStartTask(item)}
+                      onClick={() => void handleStartTask(item)}
+                      disabled={pendingItemId !== null}
                       className="text-xs gap-1"
                     >
                       <Play className="h-3 w-3" />
-                      Start
+                      {pendingItemId === item.id ? "Saving…" : "Start"}
                     </Button>
                   )}
 
                   {!isCompleted && (
                     <Button
                       size="sm"
-                      onClick={() => handleCompleteTask(item)}
+                      onClick={() => void handleCompleteTask(item)}
+                      disabled={pendingItemId !== null}
                       className="text-xs gap-1 shadow-glow"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Complete
+                      {pendingItemId === item.id ? "Saving…" : "Complete"}
                     </Button>
                   )}
 
@@ -516,7 +543,8 @@ export function RoadmapDashboardPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => handleReopenTask(item)}
+                        onClick={() => void handleReopenTask(item)}
+                        disabled={pendingItemId !== null}
                         className="text-xs gap-1 text-muted-foreground hover:text-foreground"
                       >
                         <RotateCcw className="h-3 w-3" />
@@ -529,6 +557,9 @@ export function RoadmapDashboardPage() {
                     variant="ghost"
                     size="sm"
                     onClick={() => toggleExpand(item.id)}
+                    aria-label={`${isExpanded ? "Collapse" : "Expand"} task details for ${item.title}`}
+                    aria-expanded={isExpanded}
+                    aria-controls={`task-details-${item.id}`}
                     className="text-xs p-2 text-muted-foreground hover:text-foreground"
                   >
                     {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -538,7 +569,7 @@ export function RoadmapDashboardPage() {
 
               {/* Expanded details & Verified Resources */}
               {isExpanded && (
-                <div className="p-4 sm:p-5 pt-0 border-t border-white/5 space-y-4 mt-2">
+                <div id={`task-details-${item.id}`} className="p-4 sm:p-5 pt-0 border-t border-border space-y-4 mt-2">
                   <div className="space-y-1.5 pt-3">
                     <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
                       Detailed Task Context
@@ -552,7 +583,7 @@ export function RoadmapDashboardPage() {
                     <div className="space-y-2">
                       <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider flex items-center gap-1.5">
                         <BookOpen className="h-3.5 w-3.5 text-primary" />
-                        Verified Learning Materials & References
+                        Learning Materials & References
                       </h4>
 
                       <div className="grid gap-2 sm:grid-cols-2">
@@ -598,11 +629,12 @@ export function RoadmapDashboardPage() {
 
                   {!isCompleted && item.status !== "skipped" && (
                     <div className="pt-2 flex justify-end">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleSkipTask(item)}
-                        className="text-xs text-muted-foreground hover:text-amber-400 gap-1"
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void handleSkipTask(item)}
+                            disabled={pendingItemId !== null}
+                            className="text-xs text-muted-foreground hover:text-amber-700 gap-1"
                       >
                         <SkipForward className="h-3 w-3" />
                         Skip Task

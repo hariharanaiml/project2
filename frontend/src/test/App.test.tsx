@@ -12,7 +12,7 @@ describe("CareerOS shell", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("heading", { name: /adaptive career intelligence/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /make your next career move measurable/i })).toBeInTheDocument();
     expect(screen.getAllByText(/CareerOS AI/).length).toBeGreaterThan(0);
   });
 

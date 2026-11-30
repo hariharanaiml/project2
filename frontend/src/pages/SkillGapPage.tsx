@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 
+import { SkillComparisonBar } from "@/components/skills/SkillComparisonBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -149,7 +150,7 @@ export function SkillGapPage() {
 
           <div className="rounded-xl border border-white/5 bg-navy-950/60 p-4">
             <p className="text-xs text-muted-foreground">Priority Focus Areas</p>
-            <p className="text-2xl font-bold text-amber-400 mt-1">
+              <p className="text-2xl font-bold text-amber-800 mt-1">
               {data.priority_skills.length}
             </p>
             <p className="text-[11px] text-muted-foreground mt-2">
@@ -256,7 +257,7 @@ export function SkillGapPage() {
                               {currentProf?.toFixed(1)}/5 ({skill.current_proficiency_label})
                             </strong>
                           ) : (
-                            <span className="italic text-amber-400">Unknown (No Evidence)</span>
+                            <span className="italic text-amber-800">Unknown (No Evidence)</span>
                           )}
                         </span>
                       </div>
@@ -287,27 +288,18 @@ export function SkillGapPage() {
                   </div>
 
                   {/* Comparative Proficiency Bar */}
-                  <div className="space-y-1 pt-1">
-                    <div className="relative h-2 w-full overflow-hidden rounded-full bg-secondary/80">
-                      {/* Required marker */}
-                      <div
-                        className="absolute top-0 bottom-0 bg-primary/40"
-                        style={{ width: `${(reqProf / 5.0) * 100}%` }}
-                      />
-                      {/* Current level */}
-                      {hasCurrent && (
-                        <div
-                          className={`absolute top-0 bottom-0 ${
-                            isMet ? "bg-emerald-500" : "bg-primary"
-                          }`}
-                          style={{ width: `${((currentProf ?? 0) / 5.0) * 100}%` }}
-                        />
-                      )}
-                    </div>
-                    <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
-                      <span>1 (Beginner)</span>
-                      <span>3 (Intermediate)</span>
-                      <span>5 (Expert)</span>
+                  <div className="pt-1">
+                    <SkillComparisonBar
+                      label={skill.skill_name}
+                      current={currentProf}
+                      target={reqProf}
+                      currentLabel={skill.current_proficiency_label ?? "No evidence"}
+                      targetLabel={skill.required_proficiency_label}
+                      status={isMet ? "met" : isUnknown ? "unknown" : "gap"}
+                    />
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                      <span>Evidence: {skill.is_verified ? "Verified" : skill.evidence_source === "self_reported" ? "Self-reported" : "Unverified"}</span>
+                      <span>Proficiency scale: 1–5</span>
                     </div>
                   </div>
                 </div>

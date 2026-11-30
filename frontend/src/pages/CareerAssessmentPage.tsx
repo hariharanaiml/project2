@@ -9,6 +9,7 @@ import {
   Send,
 } from "lucide-react";
 
+import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,6 +35,7 @@ export function CareerAssessmentPage() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [isReviewMode, setIsReviewMode] = useState(false);
+  const [showSubmitConfirmation, setShowSubmitConfirmation] = useState(false);
 
   useEffect(() => {
     if (!careerId) return;
@@ -46,6 +48,10 @@ export function CareerAssessmentPage() {
       .then(async (data) => {
         if (!isMounted) return;
         setAssessment(data);
+        setCurrentIndex(0);
+        setSelectedAnswers({});
+        setIsReviewMode(false);
+        setShowSubmitConfirmation(false);
 
         // 2. Start a fresh attempt
         try {
@@ -205,6 +211,8 @@ export function CareerAssessmentPage() {
                 setIsReviewMode(false);
                 setCurrentIndex(idx);
               }}
+              aria-label={`Question ${idx + 1}${isAnswered ? ", answered" : ", unanswered"}`}
+              aria-current={isCurrent ? "step" : undefined}
               className={`h-8 w-8 rounded-lg text-xs font-medium transition-all shrink-0 flex items-center justify-center border ${
                 isCurrent
                   ? "border-primary bg-primary text-primary-foreground shadow-glow-sm"
@@ -242,13 +250,15 @@ export function CareerAssessmentPage() {
               const isAnswered = selectedIdx !== undefined;
 
               return (
-                <div
+                <button
                   key={q.id}
+                  type="button"
+                  aria-label={`Review question ${idx + 1}`}
                   onClick={() => {
                     setCurrentIndex(idx);
                     setIsReviewMode(false);
                   }}
-                  className={`p-3 rounded-lg border cursor-pointer transition-colors flex items-center justify-between gap-4 ${
+                  className={`w-full text-left p-3 rounded-xl border transition-colors flex items-center justify-between gap-4 ${
                     isAnswered
                       ? "border-white/5 bg-secondary/30 hover:bg-secondary/50"
                       : "border-destructive/30 bg-destructive/5 hover:bg-destructive/10"
@@ -273,7 +283,7 @@ export function CareerAssessmentPage() {
                   <Badge variant={isAnswered ? "outline" : "destructive"} className="text-[10px] shrink-0">
                     {isAnswered ? "Answered" : "Unanswered"}
                   </Badge>
-                </div>
+                </button>
               );
             })}
           </CardContent>
@@ -288,11 +298,11 @@ export function CareerAssessmentPage() {
             </Button>
             <Button
               size="sm"
-              onClick={handleSubmit}
-              disabled={submitting || !allAnswered}
+              onClick={() => setShowSubmitConfirmation(true)}
+              disabled={submitting || !attemptId || !allAnswered}
               className="gap-1.5 text-xs shadow-glow"
             >
-              {submitting ? "Submitting & Grading..." : "Submit Assessment"}
+              Submit Assessment
               <Send className="h-3.5 w-3.5" />
             </Button>
           </CardFooter>
@@ -325,7 +335,8 @@ export function CareerAssessmentPage() {
                   key={optIdx}
                   type="button"
                   onClick={() => handleSelectOption(currentQuestion.id, optIdx)}
-                  className={`w-full text-left p-3.5 rounded-xl border transition-all text-xs sm:text-sm flex items-start gap-3 ${
+                  aria-pressed={isSelected}
+                  className={`w-full text-left p-3.5 rounded-xl border transition-all text-xs sm:text-sm flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     isSelected
                       ? "border-primary bg-primary/15 text-foreground shadow-glow-sm"
                       : "border-white/5 bg-secondary/30 text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -380,6 +391,15 @@ export function CareerAssessmentPage() {
           </CardFooter>
         </Card>
       )}
+      <ConfirmationDialog
+        open={showSubmitConfirmation}
+        title="Submit this assessment?"
+        description={`You have answered all ${totalQuestions} questions. Once submitted, your answers will be graded and added to your skill evidence.`}
+        confirmLabel="Confirm submission"
+        pending={submitting}
+        onCancel={() => setShowSubmitConfirmation(false)}
+        onConfirm={() => void handleSubmit()}
+      />
     </div>
   );
 }
