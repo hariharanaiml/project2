@@ -6,14 +6,14 @@ export default {
     extend: {
       colors: {
         navy: {
-          950: "#070b16",
-          900: "#0b1220",
-          800: "#111a2e",
-          700: "#18233d",
+          950: "#f8fafc",
+          900: "#ffffff",
+          800: "#f1f5f9",
+          700: "#e2e8f0",
         },
         brand: {
-          DEFAULT: "#8b5cf6",
-          foreground: "#f5f3ff",
+          DEFAULT: "#635bdb",
+          foreground: "#ffffff",
         },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
