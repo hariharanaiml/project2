@@ -1,0 +1,374 @@
+name: CareerOS AI CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  python-validation:
+    name: Python validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install dependencies
+        working-directory: backend
+        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
+
+      - name: Compile Python sources
+        working-directory: backend
+        run: python -m compileall -q app tests
+
+      - name: Verify dependency consistency
+        working-directory: backend
+        run: python -m pip check
+
+  sqlite-tests:
+    name: SQLite test suite
+    runs-on: ubuntu-latest
+    needs: python-validation
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: "sqlite:///:memory:"
+      SECRET_KEY: ci-sqlite-test-secret-key-at-least-32-chars
+      ENVIRONMENT: test
+      DEBUG: "false"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
+
+      - name: Run SQLite tests (PostgreSQL-only tests excluded)
+        run: python -m pytest -m "not postgres" -v --tb=short
+
+  postgres-tests:
+    name: PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    needs: python-validation
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: careeros_test
+          POSTGRES_PASSWORD: careeros_test
+          POSTGRES_DB: careeros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U careeros_test -d careeros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://careeros_test:careeros_test@localhost:5432/careeros_test
+      TEST_DATABASE_URL: postgresql+psycopg://careeros_test:careeros_test@localhost:5432/careeros_test
+      SECRET_KEY: ci-postgres-test-secret-key-at-least-32-chars
+      ENVIRONMENT: test
+      DEBUG: "false"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
+
+      - name: Run PostgreSQL integration suite
+        run: python -m pytest tests/postgres -v --tb=short
+
+  migration-validation:
+    name: Alembic migration validation
+    runs-on: ubuntu-latest
+    needs: python-validation
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: careeros_test
+          POSTGRES_PASSWORD: careeros_test
+          POSTGRES_DB: careeros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U careeros_test -d careeros_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://careeros_test:careeros_test@localhost:5432/careeros_test
+      TEST_DATABASE_URL: postgresql+psycopg://careeros_test:careeros_test@localhost:5432/careeros_test
+      SECRET_KEY: ci-migration-test-secret-key-at-least-32-chars
+      ENVIRONMENT: test
+      DEBUG: "false"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
+
+      - name: Validate Alembic upgrade, head revision, objects, downgrade, and re-upgrade
+        run: |
+          python - <<'PY'
+          import os
+          import uuid
+          from pathlib import Path
+
+          from alembic import command
+          from alembic.config import Config
+          from sqlalchemy import create_engine, inspect, text
+          from sqlalchemy.engine import make_url
+
+          from app.core.config import get_settings
+
+          backend_dir = Path.cwd()
+          base_url = os.environ["TEST_DATABASE_URL"]
+          parsed = make_url(base_url)
+          db_name = f"careeros_test_migration_{uuid.uuid4().hex[:8]}"
+          migration_url = parsed.set(database=db_name).render_as_string(hide_password=False)
+
+          admin_engine = create_engine(parsed.set(database="postgres"), isolation_level="AUTOCOMMIT")
+          with admin_engine.connect() as conn:
+              conn.execute(text(f'CREATE DATABASE "{db_name}"'))
+
+          cfg = Config(str(backend_dir / "alembic.ini"))
+          cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+
+          os.environ["DATABASE_URL"] = migration_url
+          get_settings.cache_clear()
+
+          required_tables = {
+              "users",
+              "roadmaps",
+              "roadmap_adaptation_logs",
+              "student_projects",
+              "project_evidence_submissions",
+              "mock_interview_sessions",
+              "career_portfolios",
+              "portfolio_share_links",
+              "skill_evidence_records",
+              "revoked_access_tokens",
+              "ai_runtime_cache",
+              "ai_runtime_rate_limits",
+          }
+
+          try:
+              command.upgrade(cfg, "head")
+
+              engine = create_engine(migration_url, pool_pre_ping=True)
+              with engine.connect() as conn:
+                  version = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+                  assert version == "20241226_0012", f"Unexpected head revision: {version}"
+                  tables = set(inspect(engine).get_table_names())
+                  assert required_tables.issubset(tables), f"Missing tables: {required_tables - tables}"
+
+                  roadmap_indexes = {
+                      row[0]
+                      for row in conn.execute(
+                          text(
+                              "SELECT indexname FROM pg_indexes WHERE tablename = 'roadmaps' "
+                              "AND indexname = 'uq_roadmaps_one_active_per_role'"
+                          )
+                      ).all()
+                  }
+                  assert roadmap_indexes, "Missing uq_roadmaps_one_active_per_role index"
+
+                  evidence_indexes = {
+                      row[0]
+                      for row in conn.execute(
+                          text(
+                              "SELECT indexname FROM pg_indexes WHERE tablename = "
+                              "'project_evidence_submissions' AND indexname = "
+                              "'uq_project_evidence_completion_active'"
+                          )
+                      ).all()
+                  }
+                  assert evidence_indexes, "Missing uq_project_evidence_completion_active index"
+              engine.dispose()
+
+              command.downgrade(cfg, "base")
+              engine = create_engine(migration_url, pool_pre_ping=True)
+              with engine.connect() as conn:
+                  try:
+                      downgraded_version = conn.execute(
+                          text("SELECT version_num FROM alembic_version")
+                      ).scalar_one_or_none()
+                  except Exception:
+                      downgraded_version = None
+              engine.dispose()
+              assert downgraded_version is None, f"Expected no revision after downgrade base, got {downgraded_version}"
+
+              command.upgrade(cfg, "head")
+              engine = create_engine(migration_url, pool_pre_ping=True)
+              with engine.connect() as conn:
+                  reupgraded_version = conn.execute(
+                      text("SELECT version_num FROM alembic_version")
+                  ).scalar_one()
+                  assert reupgraded_version == "20241226_0012", f"Re-upgrade failed: {reupgraded_version}"
+              engine.dispose()
+
+              print("Alembic migration validation passed: upgrade head, head revision, required objects, downgrade base, and re-upgrade head.")
+          finally:
+              try:
+                  with admin_engine.connect() as conn:
+                      conn.execute(text(f'DROP DATABASE IF EXISTS "{db_name}" WITH (FORCE)'))
+              finally:
+                  admin_engine.dispose()
+              os.environ.pop("DATABASE_URL", None)
+              get_settings.cache_clear()
+          PY
+
+  frontend-checks:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    needs: python-validation
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: npm test
+
+      - name: Type check
+        run: npx tsc -b
+
+      - name: Build frontend
+        run: npm run build
+
+  docker-build:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    needs:
+      - sqlite-tests
+      - postgres-tests
+      - migration-validation
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: Dockerfile
+          push: false
+          load: true
+          tags: careeros-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verify Alembic migration files are included
+        run: |
+          docker run --rm --entrypoint sh careeros-backend:ci -c \
+            'test -f /app/alembic.ini && test -d /app/alembic/versions && ls /app/alembic/versions | grep -q "20241226_0012" && echo "Alembic migration files present"'
+
+  release-validation:
+    name: Release validation
+    runs-on: ubuntu-latest
+    needs:
+      - docker-build
+      - frontend-checks
+    timeout-minutes: 10
+    steps:
+      - name: All required checks passed
+        run: echo "CareerOS AI CI release validation passed."
+
+  # Future deployment (disabled): protected GitHub Environment with required reviewers.
+  # To enable later, create a GitHub Environment named "production" with required
+  # reviewers and add a job such as:
+  #
+  # deploy-production:
+  #   name: Deploy to production
+  #   runs-on: ubuntu-latest
+  #   needs: release-validation
+  #   environment:
+  #     name: production
+  #     url: https://app.example.com
+  #   steps:
+  #     - name: Deploy (implement when hosting provider is selected)
+  #       run: echo "Deployment steps go here."
+  #
+  # Do not configure production secrets or deploy from this workflow.
