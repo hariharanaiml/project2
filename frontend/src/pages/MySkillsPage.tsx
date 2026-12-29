@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +25,7 @@ export function MySkillsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedFilter, setSelectedFilter] = useState<"all" | "verified" | "self_reported">("all");
+  const [selectedFilter, setSelectedFilter] = useState<"all" | "verified" | "self_reported" | "other_unverified">("all");
 
   useEffect(() => {
     let isMounted = true;
@@ -58,63 +59,63 @@ export function MySkillsPage() {
 
     if (!matchesSearch) return false;
     if (selectedFilter === "verified") return s.is_verified;
-    if (selectedFilter === "self_reported") return !s.is_verified;
+    if (selectedFilter === "self_reported") return !s.is_verified && s.evidence_source === "self_reported";
+    if (selectedFilter === "other_unverified") return !s.is_verified && s.evidence_source !== "self_reported";
     return true;
   });
 
   const verifiedCount = skills.filter((s) => s.is_verified).length;
   const unverifiedCount = skills.filter((s) => !s.is_verified).length;
+  const selfReportedCount = skills.filter((s) => !s.is_verified && s.evidence_source === "self_reported").length;
+  const otherUnverifiedCount = skills.filter((s) => !s.is_verified && s.evidence_source !== "self_reported").length;
+  const categorySummaries = Array.from(
+    skills.reduce((groups, skill) => {
+      const group = groups.get(skill.skill_category) ?? [];
+      group.push(skill);
+      groups.set(skill.skill_category, group);
+      return groups;
+    }, new Map<string, StudentSkill[]>()),
+  ).map(([category, items]) => {
+    const scoredSkills = items.filter((skill) => typeof skill.proficiency_level === "number");
+    const average = scoredSkills.length
+      ? scoredSkills.reduce((sum, skill) => sum + (skill.proficiency_level ?? 0), 0) / scoredSkills.length
+      : null;
+    return { category, count: items.length, average };
+  });
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Badge variant="default" className="gap-1">
-              <Layers className="h-3 w-3" />
-              Evidence-Based Skill Intelligence
-            </Badge>
-            <Badge variant="outline">{skills.length} Tracked Skills</Badge>
-          </div>
-          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl text-foreground">
-            My Skills & Competencies
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-            Verified technical evidence from completed assessments alongside self-reported onboarding skills.
-          </p>
-        </div>
-
-        <div className="flex gap-2">
-          <Link to="/career-matches">
-            <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-              <Sparkles className="h-4 w-4 text-primary" />
-              Career Matches
-            </Button>
-          </Link>
-          <Link to="/careers">
-            <Button size="sm" className="gap-1.5 text-xs shadow-glow">
-              <Compass className="h-4 w-4" />
-              Take New Assessment
-            </Button>
-          </Link>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow={
+          <>
+            <Badge variant="default" className="gap-1.5"><Layers className="size-3.5" aria-hidden="true" /> Evidence-based skill intelligence</Badge>
+            <Badge variant="outline">{loading ? "Loading skills" : error ? "Skill data unavailable" : `${skills.length} tracked skills`}</Badge>
+          </>
+        }
+        title="My Skills & Competencies"
+        description="See what you can do, how your proficiency is evidenced, and where assessment can strengthen your profile. Verified and self-reported skills stay distinct."
+        actions={
+          <>
+            <Link to="/career-matches"><Button variant="outline" size="sm" className="gap-1.5"><Sparkles className="size-4 text-primary" aria-hidden="true" /> Career matches</Button></Link>
+            <Link to="/assessments"><Button size="sm" className="gap-1.5 shadow-glow"><Compass className="size-4" aria-hidden="true" /> Take an assessment</Button></Link>
+          </>
+        }
+      />
 
       {/* Summary Cards */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="border-white/5 bg-navy-900/60">
-          <CardContent className="pt-6">
+            <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">Verified Skills</p>
-                <p className="text-2xl font-bold text-foreground mt-1">{verifiedCount}</p>
-                <p className="text-[11px] text-emerald-400 mt-1 flex items-center gap-1">
+                <p className="text-2xl font-bold text-foreground mt-1">{loading || error ? "—" : verifiedCount}</p>
+                <p className="text-[11px] text-emerald-700 mt-1 flex items-center gap-1">
                   <CheckCircle2 className="h-3 w-3" />
                   Validated by assessments
                 </p>
               </div>
-              <div className="rounded-xl bg-emerald-500/10 p-3 text-emerald-400">
+              <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
                 <Award className="h-5 w-5" />
               </div>
             </div>
@@ -125,14 +126,14 @@ export function MySkillsPage() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs text-muted-foreground">Self-Reported</p>
-                <p className="text-2xl font-bold text-foreground mt-1">{unverifiedCount}</p>
-                <p className="text-[11px] text-amber-400 mt-1 flex items-center gap-1">
+                <p className="text-xs text-muted-foreground">Unverified Skills</p>
+                <p className="text-2xl font-bold text-foreground mt-1">{loading || error ? "—" : unverifiedCount}</p>
+                <p className="text-[11px] text-amber-800 mt-1 flex items-center gap-1">
                   <ShieldAlert className="h-3 w-3" />
-                  Unverified baseline
+                  {loading || error ? "Evidence breakdown unavailable" : `${selfReportedCount} self-reported · ${otherUnverifiedCount} other unverified`}
                 </p>
               </div>
-              <div className="rounded-xl bg-amber-500/10 p-3 text-amber-400">
+              <div className="rounded-xl bg-amber-50 p-3 text-amber-800">
                 <Layers className="h-5 w-5" />
               </div>
             </div>
@@ -145,7 +146,7 @@ export function MySkillsPage() {
               <div>
                 <p className="text-xs text-muted-foreground">Proficiency Scale</p>
                 <p className="text-sm font-semibold text-foreground mt-1">1 (Beginner) to 5 (Expert)</p>
-                <p className="text-[11px] text-muted-foreground mt-1">Deterministic evidence calculation</p>
+                <p className="text-[11px] text-muted-foreground mt-1">Shown only when an API score is available</p>
               </div>
               <div className="rounded-xl bg-primary/10 p-3 text-primary">
                 <Sparkles className="h-5 w-5" />
@@ -155,11 +156,34 @@ export function MySkillsPage() {
         </Card>
       </div>
 
+      {!loading && !error && categorySummaries.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Skill coverage by category</CardTitle>
+            <p className="text-sm text-muted-foreground">Average proficiency uses scored skills only; unassessed skills are not counted as zero.</p>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+              {categorySummaries.map(({ category, count, average }) => (
+                <div key={category}>
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <span className="truncate text-sm font-medium text-foreground">{category}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{average === null ? `${count} skills · not scored` : `${average.toFixed(1)} / 5 · ${count} skills`}</span>
+                  </div>
+                  {average !== null ? <Progress value={(average / 5) * 100} aria-label={`${category} average proficiency ${average.toFixed(1)} out of 5`} className="h-2" /> : <div className="h-2 rounded-full bg-secondary" aria-hidden="true" />}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Filter and Search */}
       <div className="flex flex-col gap-4 rounded-xl border border-white/5 bg-navy-900/60 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-label="Search skills and categories"
             placeholder="Search my skills or categories..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -167,30 +191,18 @@ export function MySkillsPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant={selectedFilter === "all" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setSelectedFilter("all")}
-            className="text-xs"
-          >
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter skills by evidence">
+          <Button disabled={loading || !!error} aria-pressed={selectedFilter === "all"} variant={selectedFilter === "all" ? "default" : "outline"} size="sm" onClick={() => setSelectedFilter("all")} className="text-xs">
             All ({skills.length})
           </Button>
-          <Button
-            variant={selectedFilter === "verified" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setSelectedFilter("verified")}
-            className="text-xs"
-          >
+          <Button disabled={loading || !!error} aria-pressed={selectedFilter === "verified"} variant={selectedFilter === "verified" ? "default" : "outline"} size="sm" onClick={() => setSelectedFilter("verified")} className="text-xs">
             Verified ({verifiedCount})
           </Button>
-          <Button
-            variant={selectedFilter === "self_reported" ? "default" : "outline"}
-            size="sm"
-            onClick={() => setSelectedFilter("self_reported")}
-            className="text-xs"
-          >
-            Self-Reported ({unverifiedCount})
+          <Button disabled={loading || !!error} aria-pressed={selectedFilter === "self_reported"} variant={selectedFilter === "self_reported" ? "default" : "outline"} size="sm" onClick={() => setSelectedFilter("self_reported")} className="text-xs">
+            Self-Reported ({selfReportedCount})
+          </Button>
+          <Button disabled={loading || !!error} aria-pressed={selectedFilter === "other_unverified"} variant={selectedFilter === "other_unverified" ? "default" : "outline"} size="sm" onClick={() => setSelectedFilter("other_unverified")} className="text-xs">
+            Other unverified ({otherUnverifiedCount})
           </Button>
         </div>
       </div>
@@ -235,8 +247,17 @@ export function MySkillsPage() {
       {!loading && !error && filteredSkills.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredSkills.map((s) => {
-            const level = s.proficiency_level ?? 0;
-            const progressVal = (level / 5.0) * 100;
+            const level = s.proficiency_level;
+            const progressVal = level === null ? 0 : (level / 5.0) * 100;
+            const evidenceLabel = s.is_verified
+              ? "Verified"
+              : s.evidence_source === "self_reported"
+                ? "Self-Reported"
+                : s.evidence_source === "mixed"
+                  ? "Mixed Evidence"
+                  : s.evidence_source === "project"
+                    ? "Project Evidence"
+                    : "Unverified";
 
             return (
               <Card
@@ -252,17 +273,8 @@ export function MySkillsPage() {
                       variant={s.is_verified ? "success" : "warning"}
                       className="text-[10px] gap-1"
                     >
-                      {s.is_verified ? (
-                        <>
-                          <CheckCircle2 className="h-3 w-3" />
-                          Verified
-                        </>
-                      ) : (
-                        <>
-                          <ShieldAlert className="h-3 w-3" />
-                          Self-Reported
-                        </>
-                      )}
+                      {s.is_verified ? <CheckCircle2 className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
+                      {evidenceLabel}
                     </Badge>
                   </div>
                   <CardTitle className="text-base font-semibold text-foreground mt-2">
@@ -275,10 +287,14 @@ export function MySkillsPage() {
                     <div className="flex justify-between text-xs">
                       <span className="text-muted-foreground">Proficiency</span>
                       <span className="font-semibold text-foreground">
-                        {level.toFixed(1)} / 5.0 ({s.proficiency_label})
+                        {level === null ? "Not assessed" : `${level.toFixed(1)} / 5.0 (${s.proficiency_label})`}
                       </span>
                     </div>
-                    <Progress value={progressVal} className="h-1.5" />
+                    {level === null ? (
+                      <p className="text-[11px] leading-5 text-muted-foreground">No proficiency score is available for this skill yet.</p>
+                    ) : (
+                      <Progress value={progressVal} className="h-1.5" aria-label={`${s.skill_name} proficiency ${level.toFixed(1)} out of 5`} />
+                    )}
                   </div>
 
                   <div className="pt-2 border-t border-white/5 text-[11px] text-muted-foreground flex items-center justify-between">

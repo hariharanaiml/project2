@@ -73,15 +73,15 @@ export function RoadmapTimelinePage() {
   return (
     <div className="max-w-4xl mx-auto space-y-8 py-4">
       {/* Top Bar */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Link to={`/roadmaps/${roadmap.id}`}>
           <Button variant="ghost" size="sm" className="gap-1.5 text-xs text-muted-foreground hover:text-foreground">
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Roadmap Dashboard
           </Button>
         </Link>
-        <span className="text-xs text-muted-foreground font-mono">
-          Total Duration: {roadmap.duration_weeks} Weeks • Budget: {roadmap.weekly_learning_hours} hrs/wk
+        <span className="max-w-full text-xs text-muted-foreground sm:text-right">
+          {roadmap.duration_weeks} weeks · {roadmap.weekly_learning_hours} hrs/week
         </span>
       </div>
 
@@ -98,7 +98,7 @@ export function RoadmapTimelinePage() {
           {roadmap.title} — Visual Timeline
         </h1>
         <p className="text-xs text-muted-foreground">
-          Phased progression ensuring foundations are mastered before complex architectures and capstone synthesis.
+          Follow the phases in sequence and track your progress as you complete each learning task.
         </p>
       </div>
 
@@ -116,12 +116,12 @@ export function RoadmapTimelinePage() {
             <div key={phase.id} className="relative space-y-4">
               {/* Stepper Node Marker */}
               <div
-                className={`absolute -left-[35px] top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 bg-navy-950 text-xs font-bold ${
+                className={`absolute -left-[35px] top-1 flex h-6 w-6 items-center justify-center rounded-full border-2 bg-white text-xs font-bold ${
                   isPhaseCompleted
-                    ? "border-emerald-400 text-emerald-400"
+                    ? "border-emerald-600 text-emerald-700"
                     : isPhaseInProgress
                     ? "border-primary text-primary shadow-glow-sm"
-                    : "border-white/20 text-muted-foreground"
+                    : "border-slate-300 text-muted-foreground"
                 }`}
               >
                 {isPhaseCompleted ? (
@@ -187,9 +187,9 @@ export function RoadmapTimelinePage() {
                         key={item.id}
                         className={`rounded-lg border p-3 text-xs flex items-center justify-between gap-2 ${
                           item.status === "completed"
-                            ? "border-emerald-500/20 bg-emerald-950/20"
+                            ? "border-emerald-200 bg-emerald-50"
                             : item.status === "in_progress"
-                            ? "border-primary/30 bg-primary/10"
+                            ? "border-primary/30 bg-primary/5"
                             : "border-white/5 bg-secondary/30"
                         }`}
                       >

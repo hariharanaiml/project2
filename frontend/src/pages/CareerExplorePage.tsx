@@ -11,6 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -61,46 +62,30 @@ export function CareerExplorePage() {
   }, [searchTerm, selectedCategory]);
 
   return (
-    <div className="space-y-8">
-      {/* Header section */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <Badge variant="default" className="gap-1">
-              <Compass className="h-3 w-3" />
-              Career Role Catalogue
-            </Badge>
-            <Badge variant="outline">6 Verified Roles</Badge>
-          </div>
-          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl text-foreground">
-            Explore Tech Careers
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-            Discover role responsibilities, realistic skill requirements, and benchmark your readiness.
-          </p>
-        </div>
-
-        <div className="flex gap-2">
-          <Link to="/career-matches">
-            <Button variant="outline" size="sm" className="gap-1.5">
-              <Sparkles className="h-4 w-4 text-primary" />
-              My Career Matches
-            </Button>
-          </Link>
-          <Link to="/skills">
-            <Button variant="secondary" size="sm" className="gap-1.5">
-              <Layers className="h-4 w-4" />
-              My Skills
-            </Button>
-          </Link>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow={
+          <>
+            <Badge variant="default" className="gap-1.5"><Compass className="size-3.5" aria-hidden="true" /> Career catalogue</Badge>
+            <Badge variant="outline">{loading ? "Loading roles" : `${careers.length} roles found`}</Badge>
+          </>
+        }
+        title="Explore Tech Careers"
+        description="Discover role responsibilities, realistic skill requirements, and benchmark your readiness against a career you care about."
+        actions={
+          <>
+            <Link to="/career-matches"><Button variant="outline" size="sm" className="gap-1.5"><Sparkles className="size-4 text-primary" aria-hidden="true" /> My career matches</Button></Link>
+            <Link to="/skills"><Button variant="secondary" size="sm" className="gap-1.5"><Layers className="size-4" aria-hidden="true" /> My skills</Button></Link>
+          </>
+        }
+      />
 
       {/* Filter and Search controls */}
       <div className="flex flex-col gap-4 rounded-xl border border-white/5 bg-navy-900/60 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            aria-label="Search careers"
             placeholder="Search roles, technologies, or skills (e.g. Python, React, Cloud)..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -116,6 +101,7 @@ export function CareerExplorePage() {
               variant={selectedCategory === cat ? "default" : "outline"}
               size="sm"
               onClick={() => setSelectedCategory(cat)}
+              aria-pressed={selectedCategory === cat}
               className="text-xs whitespace-nowrap"
             >
               {cat}

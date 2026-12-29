@@ -91,8 +91,8 @@ export function AssessmentResultsPage() {
     );
   }
 
-  const scorePct = result.score_percentage ?? 0;
-  const isPassing = scorePct >= 65;
+  const scorePct = result.score_percentage;
+  const isPassing = scorePct !== null && scorePct >= 65;
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 py-4">
@@ -102,25 +102,25 @@ export function AssessmentResultsPage() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Badge variant="outline">{result.career_title}</Badge>
-              <Badge variant={isPassing ? "success" : "warning"}>
-                {isPassing ? "Benchmark Achieved" : "Development Recommended"}
+              <Badge variant={scorePct === null ? "secondary" : isPassing ? "success" : "warning"}>
+                {scorePct === null ? "Score pending" : isPassing ? "Benchmark Achieved" : "Development Recommended"}
               </Badge>
             </div>
             <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl text-foreground">
               Assessment Results
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground">
-              Completed on {result.submitted_at ? new Date(result.submitted_at).toLocaleDateString() : "Today"}.
-              Your verified skills have been updated in your profile.
+              {result.submitted_at ? `Completed on ${new Date(result.submitted_at).toLocaleDateString()}.` : "Completion date unavailable."}
+              {" "}Your assessment evidence is reflected in your skill profile.
             </p>
           </div>
 
           <div className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-navy-950/60 p-6 min-w-[160px] text-center shadow-glow-sm">
-            <span className="text-3xl sm:text-4xl font-extrabold text-foreground">
-              {scorePct.toFixed(0)}%
+              <span className="text-3xl sm:text-4xl font-extrabold text-foreground">
+              {scorePct === null ? "—" : `${scorePct.toFixed(0)}%`}
             </span>
             <span className="text-xs text-muted-foreground mt-1">
-              {result.correct_count} of {result.total_questions} Correct
+              {result.correct_count === null ? `${result.total_questions} questions assessed` : `${result.correct_count} of ${result.total_questions} correct`}
             </span>
           </div>
         </div>
@@ -275,8 +275,19 @@ export function AssessmentResultsPage() {
                 }`}
               >
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  aria-controls={`assessment-answer-${ans.question_id}`}
+                  aria-label={`Question ${idx + 1}, ${ans.is_correct ? "correct" : "incorrect"}`}
                   onClick={() => toggleQuestionExpand(ans.question_id)}
-                  className="p-4 cursor-pointer flex items-center justify-between gap-4"
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      toggleQuestionExpand(ans.question_id);
+                    }
+                  }}
+                  className="p-4 cursor-pointer flex items-center justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-center gap-3">
                     {ans.is_correct ? (
@@ -307,7 +318,7 @@ export function AssessmentResultsPage() {
                 </div>
 
                 {isExpanded && (
-                  <div className="p-4 pt-0 border-t border-white/5 space-y-3 mt-2">
+                  <div id={`assessment-answer-${ans.question_id}`} className="p-4 pt-0 border-t border-white/5 space-y-3 mt-2">
                     <div className="space-y-1.5 pt-2">
                       {ans.options.map((opt, optIdx) => {
                         const isUserChoice = ans.selected_option_index === optIdx;

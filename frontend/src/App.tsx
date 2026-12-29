@@ -5,6 +5,7 @@ import { PublicOnlyRoute } from "@/components/auth/PublicOnlyRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { AuthProvider } from "@/context/AuthContext";
 import { AssessmentResultsPage } from "@/pages/AssessmentResultsPage";
+import { AssessmentsPage } from "@/pages/AssessmentsPage";
 import { CareerAssessmentPage } from "@/pages/CareerAssessmentPage";
 import { CareerDetailPage } from "@/pages/CareerDetailPage";
 import { CareerExplorePage } from "@/pages/CareerExplorePage";
@@ -15,6 +16,7 @@ import { MySkillsPage } from "@/pages/MySkillsPage";
 import { OnboardingPage } from "@/pages/OnboardingPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { ProjectsPage } from "@/pages/ProjectsPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { RoadmapDashboardPage } from "@/pages/RoadmapDashboardPage";
 import { RoadmapSetupPage } from "@/pages/RoadmapSetupPage";
@@ -101,6 +103,14 @@ export default function App() {
             }
           />
           <Route
+            path="/assessments"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <AssessmentsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/assessments/attempts/:attemptId"
             element={
               <ProtectedRoute requireOnboarded={true}>
@@ -169,6 +179,14 @@ export default function App() {
             element={
               <ProtectedRoute requireOnboarded={true}>
                 <RoadmapTimelinePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/projects"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <ProjectsPage />
               </ProtectedRoute>
             }
           />

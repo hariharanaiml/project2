@@ -6,6 +6,7 @@ import type {
   AssessmentPublic,
   AttemptCreateResponse,
   CareerMatchesResponse,
+  CareerProjectIdea,
   CareerRoleDetail,
   CareerRoleSummary,
   SkillGapAnalysisResponse,
@@ -22,6 +23,21 @@ export function fetchCareers(params?: { search?: string; category?: string }): P
 
 export function fetchCareerDetail(careerId: string): Promise<CareerRoleDetail> {
   return apiClient<CareerRoleDetail>(`/api/v1/careers/${careerId}`);
+}
+
+export async function fetchCareerProjectIdeas(): Promise<CareerProjectIdea[]> {
+  const careers = await fetchCareers();
+  const careerDetails = await Promise.all(careers.map((career) => fetchCareerDetail(career.id)));
+
+  return careerDetails.flatMap((career) =>
+    career.example_projects.map((project) => ({
+      ...project,
+      career_id: career.id,
+      career_slug: career.slug,
+      career_title: career.title,
+      career_category: career.category,
+    })),
+  );
 }
 
 export function fetchCareerAssessment(careerId: string): Promise<AssessmentPublic> {

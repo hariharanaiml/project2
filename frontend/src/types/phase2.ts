@@ -4,6 +4,13 @@ export interface ExampleProject {
   skills: string[];
 }
 
+export interface CareerProjectIdea extends ExampleProject {
+  career_id: string;
+  career_slug: string;
+  career_title: string;
+  career_category: string;
+}
+
 export interface RoleSkill {
   skill_id: string;
   skill_slug: string;
