@@ -24,6 +24,12 @@ import { RoadmapSetupPage } from "@/pages/RoadmapSetupPage";
 import { RoadmapTimelinePage } from "@/pages/RoadmapTimelinePage";
 import { SkillGapPage } from "@/pages/SkillGapPage";
 const SkillPassportPage = lazy(() => import("@/pages/SkillPassportPage"));
+const GitHubIntelligencePage = lazy(() => import("@/pages/GitHubIntelligencePage"));
+const ProjectMentorPage = lazy(() => import("@/pages/ProjectMentorPage"));
+const ReadinessSimulatorPage = lazy(() => import("@/pages/ReadinessSimulatorPage"));
+const MockInterviewsPage = lazy(() => import("@/pages/MockInterviewsPage"));
+const PortfolioPage = lazy(() => import("@/pages/PortfolioPage"));
+const PublicPortfolioPage = lazy(() => import("@/pages/PublicPortfolioPage"));
 import { SystemPage } from "@/pages/SystemPage";
 
 export default function App() {
@@ -32,6 +38,16 @@ export default function App() {
       <Routes>
         {/* Standalone Public Academic Broadsheet Landing Page */}
         <Route path="/" element={<OverviewPage />} />
+
+        {/* Standalone Public Evidence Portfolio Viewer */}
+        <Route
+          path="/p/:shareToken"
+          element={
+            <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading...</div>}>
+              <PublicPortfolioPage />
+            </Suspense>
+          }
+        />
 
         <Route element={<AppLayout />}>
           {/* Public System Diagnostics */}
@@ -201,6 +217,56 @@ export default function App() {
             element={
               <ProtectedRoute requireOnboarded={true}>
                 <ProjectsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/project-mentor"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading...</div>}>
+                  <ProjectMentorPage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/github"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading...</div>}>
+                  <GitHubIntelligencePage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/simulator"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading...</div>}>
+                  <ReadinessSimulatorPage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/interviews"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading...</div>}>
+                  <MockInterviewsPage />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/portfolio"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading...</div>}>
+                  <PortfolioPage />
+                </Suspense>
               </ProtectedRoute>
             }
           />

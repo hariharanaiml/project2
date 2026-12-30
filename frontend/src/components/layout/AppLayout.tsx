@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
-  BarChart3,
+  Bot,
   ChevronRight,
   CircleHelp,
   ClipboardCheck,
   Compass,
+  FileBadge2,
   FolderKanban,
+  GitBranch,
   Layers,
   LayoutDashboard,
   LogIn,
@@ -19,6 +21,7 @@ import {
   PanelLeftOpen,
   Settings,
   ShieldCheck,
+  Sliders,
   Sparkles,
   X,
 } from "lucide-react";
@@ -34,12 +37,14 @@ const availableNavItems = [
   { to: "/assessments", label: "Assessments", icon: ClipboardCheck },
   { to: "/roadmaps", label: "Learning Roadmap", icon: Map },
   { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/project-mentor", label: "AI Project Mentor", icon: Bot },
+  { to: "/github", label: "GitHub Intelligence", icon: GitBranch },
+  { to: "/simulator", label: "Readiness Simulator", icon: Sliders },
+  { to: "/interviews", label: "Mock Interviews", icon: MessagesSquare },
+  { to: "/portfolio", label: "Evidence Portfolio", icon: FileBadge2 },
 ];
 
-const upcomingNavItems = [
-  { label: "Progress Analytics", icon: BarChart3 },
-  { label: "Interview Preparation", icon: MessagesSquare },
-];
+const upcomingNavItems: Array<{ label: string; icon: typeof Sparkles }> = [];
 
 function initials(name: string) {
   return name
@@ -65,6 +70,11 @@ function currentPageLabel(pathname: string) {
   if (pathname.endsWith("/timeline")) return "Roadmap timeline";
   if (pathname.startsWith("/roadmaps")) return "Learning roadmap";
   if (pathname === "/projects") return "Projects";
+  if (pathname === "/project-mentor") return "AI Project Mentor";
+  if (pathname === "/github") return "GitHub Intelligence";
+  if (pathname === "/simulator") return "Readiness Simulator";
+  if (pathname === "/interviews") return "Mock Interviews";
+  if (pathname === "/portfolio") return "Evidence Portfolio";
   if (pathname === "/profile") return "Settings";
   if (pathname === "/system") return "System status";
   if (pathname === "/login") return "Sign in";
@@ -118,7 +128,7 @@ function SidebarContents({ collapsed, authenticated, name, email, onNavigate, on
           ))}
         </div>
 
-        {authenticated && (
+        {authenticated && upcomingNavItems.length > 0 && (
           <div className="mt-7">
             <p className={cn("mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground", collapsed && "sr-only")}>
               Coming soon
