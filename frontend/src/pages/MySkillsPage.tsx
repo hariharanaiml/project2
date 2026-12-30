@@ -12,16 +12,43 @@ import {
 } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SkillDetailPanel } from "@/components/skills/SkillDetailPanel";
+import { SkillIntelligenceCharts } from "@/components/skills/SkillIntelligenceCharts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { fetchMySkills } from "@/lib/phase2Api";
-import type { StudentSkill } from "@/types/phase2";
+import { useOptionalAuth } from "@/context/AuthContext";
+import {
+  fetchAllSkills,
+  fetchCareerDetail,
+  fetchCareers,
+  fetchCareerSkillGaps,
+  fetchMyAssessmentAttempts,
+  fetchMySkills,
+} from "@/lib/phase2Api";
+import type {
+  AssessmentAttemptSummary,
+  CareerRoleSummary,
+  RoleSkill,
+  SkillGapAnalysisResponse,
+  SkillPublic,
+  StudentSkill,
+} from "@/types/phase2";
 
 export function MySkillsPage() {
+  const auth = useOptionalAuth();
+  const profile = auth?.profile;
   const [skills, setSkills] = useState<StudentSkill[]>([]);
+  const [catalogueSkills, setCatalogueSkills] = useState<SkillPublic[]>([]);
+  const [careers, setCareers] = useState<CareerRoleSummary[]>([]);
+  const [careerRequirements, setCareerRequirements] = useState<
+    Record<string, Array<{ career: CareerRoleSummary; req: RoleSkill }>>
+  >({});
+  const [careerGapData, setCareerGapData] = useState<SkillGapAnalysisResponse | null>(null);
+  const [recentAttempts, setRecentAttempts] = useState<AssessmentAttemptSummary[]>([]);
+  const [selectedSkillId, setSelectedSkillId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -31,16 +58,66 @@ export function MySkillsPage() {
     let isMounted = true;
     setLoading(true);
 
-    fetchMySkills()
-      .then((data) => {
-        if (isMounted) {
-          setSkills(data);
-          setError(null);
+    Promise.allSettled([
+      fetchMySkills(),
+      fetchAllSkills(),
+      fetchCareers(),
+      fetchMyAssessmentAttempts(),
+    ])
+      .then(async ([skillsRes, catalogueRes, careersRes, attemptsRes]) => {
+        if (!isMounted) return;
+
+        if (skillsRes.status === "rejected" || !Array.isArray(skillsRes.value)) {
+          setError(
+            skillsRes.status === "rejected" && skillsRes.reason instanceof Error
+              ? skillsRes.reason.message
+              : "Failed to load skills",
+          );
+          setLoading(false);
+          return;
         }
-      })
-      .catch((err) => {
-        if (isMounted) {
-          setError(err instanceof Error ? err.message : "Failed to load skills");
+
+        setSkills(skillsRes.value);
+        setError(null);
+
+        if (catalogueRes.status === "fulfilled" && Array.isArray(catalogueRes.value)) {
+          setCatalogueSkills(catalogueRes.value);
+        }
+        if (attemptsRes.status === "fulfilled" && Array.isArray(attemptsRes.value)) {
+          setRecentAttempts(attemptsRes.value);
+        }
+
+        if (careersRes.status === "fulfilled" && Array.isArray(careersRes.value)) {
+          setCareers(careersRes.value);
+          const preferredTitle = profile?.preferred_career?.trim().toLowerCase();
+          const preferredCareer = preferredTitle
+            ? careersRes.value.find((c) => c.title.toLowerCase() === preferredTitle) ?? careersRes.value[0]
+            : careersRes.value[0];
+
+          const [gapRes, detailResults] = await Promise.all([
+            preferredCareer
+              ? fetchCareerSkillGaps(preferredCareer.id).catch(() => null)
+              : Promise.resolve(null),
+            Promise.allSettled(careersRes.value.map((career) => fetchCareerDetail(career.id))),
+          ]);
+
+          if (!isMounted) return;
+          if (gapRes) {
+            setCareerGapData(gapRes);
+          }
+
+          const reqMap: Record<string, Array<{ career: CareerRoleSummary; req: RoleSkill }>> = {};
+          detailResults.forEach((res) => {
+            if (res.status !== "fulfilled") return;
+            const detail = res.value;
+            const summary = careersRes.value.find((c) => c.id === detail.id);
+            if (!summary) return;
+            for (const req of detail.required_skills) {
+              if (!reqMap[req.skill_id]) reqMap[req.skill_id] = [];
+              reqMap[req.skill_id].push({ career: summary, req });
+            }
+          });
+          setCareerRequirements(reqMap);
         }
       })
       .finally(() => {
@@ -50,7 +127,22 @@ export function MySkillsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [profile?.preferred_career]);
+
+  const trackedIds = new Set(skills.map((s) => s.skill_id));
+  const unassessedCatalogueCount = catalogueSkills.filter((c) => !trackedIds.has(c.id)).length;
+  const selectedSkill = skills.find((s) => s.skill_id === selectedSkillId) ?? null;
+  const selectedCatalogue = catalogueSkills.find((c) => c.id === selectedSkillId);
+  const selectedGapItem = careerGapData?.skills.find((g) => g.skill_id === selectedSkillId);
+  const relatedRoles =
+    selectedSkillId && careerRequirements[selectedSkillId]
+      ? careerRequirements[selectedSkillId]
+      : careers
+          .filter((c) => c.top_skills.some((ts) => ts.skill_id === selectedSkillId))
+          .map((career) => ({
+            career,
+            req: career.top_skills.find((ts) => ts.skill_id === selectedSkillId)!,
+          }));
 
   const filteredSkills = skills.filter((s) => {
     const matchesSearch =
@@ -155,6 +247,26 @@ export function MySkillsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {!loading && !error && skills.length > 0 && (
+        <SkillIntelligenceCharts
+          skills={skills}
+          unassessedCatalogueCount={unassessedCatalogueCount}
+          targetCareerTitle={careerGapData?.career_title}
+          gapSkills={careerGapData?.skills}
+        />
+      )}
+
+      {selectedSkill && (
+        <SkillDetailPanel
+          skill={selectedSkill}
+          description={selectedCatalogue?.description}
+          relatedRoles={relatedRoles}
+          gapItem={selectedGapItem}
+          recentAttempts={recentAttempts}
+          onClose={() => setSelectedSkillId(null)}
+        />
+      )}
 
       {!loading && !error && categorySummaries.length > 0 && (
         <Card>
@@ -297,11 +409,25 @@ export function MySkillsPage() {
                     )}
                   </div>
 
-                  <div className="pt-2 border-t border-white/5 text-[11px] text-muted-foreground flex items-center justify-between">
+                  <div className="pt-2 border-t border-white/5 text-[11px] text-muted-foreground flex items-center justify-between gap-2">
                     <span>Source: {s.evidence_source}</span>
-                    {s.last_assessed_at && (
-                      <span>Assessed: {new Date(s.last_assessed_at).toLocaleDateString()}</span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {s.last_assessed_at && (
+                        <span>Assessed: {new Date(s.last_assessed_at).toLocaleDateString()}</span>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          setSelectedSkillId(selectedSkillId === s.skill_id ? null : s.skill_id)
+                        }
+                        aria-expanded={selectedSkillId === s.skill_id}
+                        className="h-6 px-2 text-[11px] text-primary"
+                      >
+                        {selectedSkillId === s.skill_id ? "Hide details" : "Inspect"}
+                      </Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>

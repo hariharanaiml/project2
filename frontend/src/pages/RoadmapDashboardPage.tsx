@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  ExternalLink,
   History,
   Map,
   Play,
@@ -19,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { ResourceCard } from "@/components/roadmap/ResourceCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -29,9 +29,11 @@ import {
   completeTask,
   fetchActiveRoadmap,
   fetchRoadmapDetail,
+  fetchRoadmapEvents,
+  fetchRoadmapRevisions,
   updateTaskStatus,
 } from "@/lib/roadmapApi";
-import type { RoadmapDetail, RoadmapItem } from "@/types/roadmap";
+import type { RoadmapDetail, RoadmapEvent, RoadmapItem, RoadmapRevision } from "@/types/roadmap";
 
 export function RoadmapDashboardPage() {
   const { roadmapId } = useParams<{ roadmapId: string }>();
@@ -46,6 +48,8 @@ export function RoadmapDashboardPage() {
   const [selectedStatusTab, setSelectedStatusTab] = useState<"all" | "in_progress" | "pending" | "completed">("all");
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
   const [showHistory, setShowHistory] = useState(false);
+  const [extraRevisions, setExtraRevisions] = useState<RoadmapRevision[] | null>(null);
+  const [extraEvents, setExtraEvents] = useState<RoadmapEvent[] | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
   const loadRoadmap = async (showLoading = true) => {
@@ -350,7 +354,22 @@ export function RoadmapDashboardPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setShowHistory((v) => !v)}
+                onClick={() => {
+                  const next = !showHistory;
+                  setShowHistory(next);
+                  if (next && roadmap) {
+                    if (roadmap.revisions_has_more && !extraRevisions) {
+                      void fetchRoadmapRevisions(roadmap.id, { limit: 25, offset: 0 })
+                        .then((page) => setExtraRevisions(page.items))
+                        .catch(() => null);
+                    }
+                    if (roadmap.events_has_more && !extraEvents) {
+                      void fetchRoadmapEvents(roadmap.id, { limit: 25, offset: 0 })
+                        .then((page) => setExtraEvents(page.items))
+                        .catch(() => null);
+                    }
+                  }
+                }}
                 className="h-6 px-2 text-[11px] gap-1 text-primary"
               >
                 <History className="h-3 w-3" />
@@ -365,9 +384,9 @@ export function RoadmapDashboardPage() {
           {showHistory && (
             <div className="mt-3 pt-3 border-t border-primary/15 space-y-2">
               <p className="font-semibold text-foreground text-[11px] uppercase tracking-wider">
-                Roadmap Revisions ({roadmap.revisions?.length ?? 0})
+                Roadmap Revisions ({roadmap.revisions_total ?? extraRevisions?.length ?? roadmap.revisions?.length ?? 0})
               </p>
-              {(roadmap.revisions ?? []).map((rev) => (
+              {(extraRevisions ?? roadmap.revisions ?? []).map((rev) => (
                 <div
                   key={rev.id}
                   className="rounded-lg border border-white/5 bg-navy-950/60 p-2.5 space-y-1"
@@ -387,6 +406,19 @@ export function RoadmapDashboardPage() {
                   )}
                 </div>
               ))}
+              {(extraEvents ?? roadmap.recent_events ?? []).length > 0 && (
+                <div className="pt-2 space-y-1">
+                  <p className="font-semibold text-foreground text-[11px] uppercase tracking-wider">
+                    Lifecycle Events ({roadmap.events_total ?? extraEvents?.length ?? roadmap.recent_events?.length ?? 0})
+                  </p>
+                  {(extraEvents ?? roadmap.recent_events ?? []).slice(0, 5).map((ev) => (
+                    <div key={ev.id} className="flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span className="capitalize">{ev.event_type.replace(/_/g, " ")}</span>
+                      <span>{new Date(ev.created_at).toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -588,40 +620,7 @@ export function RoadmapDashboardPage() {
 
                       <div className="grid gap-2 sm:grid-cols-2">
                         {item.resources.map((res) => (
-                          <div
-                            key={res.id}
-                            className="rounded-lg border border-white/5 bg-secondary/30 p-3 space-y-1 text-xs"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-semibold text-foreground truncate">{res.title}</span>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <Badge variant={res.is_verified ? "success" : "warning"} className="text-[10px]">
-                                  {res.verification_status || (res.is_verified ? "verified" : "unverified")}
-                                </Badge>
-                                <Badge variant="secondary" className="text-[10px]">
-                                  {res.resource_type}
-                                </Badge>
-                              </div>
-                            </div>
-                            <p className="text-[11px] text-muted-foreground line-clamp-2">
-                              {res.description}
-                            </p>
-                            {res.url ? (
-                              <a
-                                href={res.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-medium pt-1"
-                              >
-                                View Documentation
-                                <ExternalLink className="h-3 w-3" />
-                              </a>
-                            ) : (
-                              <span className="text-[10px] text-muted-foreground italic">
-                                Suggested exercise without external URL
-                              </span>
-                            )}
-                          </div>
+                          <ResourceCard key={res.id} resource={res} />
                         ))}
                       </div>
                     </div>

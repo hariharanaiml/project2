@@ -102,6 +102,22 @@ export interface RoadmapEvent {
   created_at: string;
 }
 
+export interface RoadmapRevisionPage {
+  items: RoadmapRevision[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
+export interface RoadmapEventPage {
+  items: RoadmapEvent[];
+  total: number;
+  limit: number;
+  offset: number;
+  has_more: boolean;
+}
+
 export interface RoadmapDetail {
   id: string;
   user_id: string;
@@ -123,12 +139,19 @@ export interface RoadmapDetail {
   latest_adaptation: RoadmapAdaptationLog | null;
   revisions?: RoadmapRevision[];
   recent_events?: RoadmapEvent[];
+  revisions_total?: number;
+  revisions_limit?: number;
+  revisions_has_more?: boolean;
+  events_total?: number;
+  events_limit?: number;
+  events_has_more?: boolean;
 }
 
 export interface RoadmapGeneratePayload {
   career_role_id: string;
   weekly_learning_hours?: number;
   target_timeline_weeks?: number;
+  idempotency_key?: string;
 }
 
 export interface RoadmapItemStatusUpdatePayload {

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.models.career import Skill
 from app.models.student_profile import StudentProfile
 from app.models.user import User
 from app.schemas.student import (
@@ -14,6 +15,8 @@ from app.schemas.student import (
     StudentProfilePublic,
     StudentProfileUpdate,
 )
+from app.services.skill_intelligence import match_self_reported_skills
+from app.services.skill_passport import sync_self_reported_passport_records
 
 router = APIRouter()
 
@@ -49,6 +52,30 @@ def update_my_profile(
 
     if payload.full_name:
         current_user.full_name = payload.full_name
+
+    if "self_reported_skills" in update_data and profile.self_reported_skills:
+        all_skills = list(db.scalars(select(Skill)).all())
+        matched_ids = match_self_reported_skills(profile.self_reported_skills, all_skills)
+        sync_self_reported_passport_records(db, user_id=current_user.id, skill_ids=matched_ids)
+
+    if any(k in update_data for k in ("weekly_learning_hours", "target_timeline")):
+        from app.services.roadmap_adapt import adapt_active_roadmaps_for_user
+        from app.services.roadmap_engine import parse_timeline_to_weeks
+
+        new_weeks = (
+            parse_timeline_to_weeks(profile.target_timeline)
+            if "target_timeline" in update_data
+            else None
+        )
+        adapt_active_roadmaps_for_user(
+            db,
+            user_id=current_user.id,
+            reason="Student profile schedule preferences updated",
+            trigger_type="profile_change",
+            new_weekly_learning_hours=profile.weekly_learning_hours if "weekly_learning_hours" in update_data else None,
+            new_target_timeline_weeks=new_weeks,
+            commit=False,
+        )
 
     db.commit()
     db.refresh(profile)
@@ -96,6 +123,11 @@ def complete_onboarding(
     profile.onboarding_completed = True
 
     current_user.full_name = payload.full_name
+
+    if payload.self_reported_skills:
+        all_skills = list(db.scalars(select(Skill)).all())
+        matched_ids = match_self_reported_skills(payload.self_reported_skills, all_skills)
+        sync_self_reported_passport_records(db, user_id=current_user.id, skill_ids=matched_ids)
 
     db.commit()
     db.refresh(profile)

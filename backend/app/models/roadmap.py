@@ -8,11 +8,14 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     JSON,
     String,
     Text,
+    UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -30,6 +33,15 @@ class Roadmap(Base):
     __table_args__ = (
         CheckConstraint("duration_weeks >= 1 AND duration_weeks <= 52", name="ck_roadmaps_duration_range"),
         CheckConstraint("weekly_learning_hours >= 1 AND weekly_learning_hours <= 80", name="ck_roadmaps_hours_range"),
+        UniqueConstraint("user_id", "idempotency_key", name="uq_roadmaps_user_idempotency"),
+        Index(
+            "uq_roadmaps_one_active_per_role",
+            "user_id",
+            "career_role_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+            sqlite_where=text("status = 'active'"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -197,6 +209,9 @@ class RoadmapAdaptationLog(Base):
     """Audit record capturing when, why, and how a roadmap adapted to student evidence."""
 
     __tablename__ = "roadmap_adaptation_logs"
+    __table_args__ = (
+        UniqueConstraint("roadmap_id", "idempotency_key", name="uq_roadmap_adapt_idem"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     roadmap_id: Mapped[UUID] = mapped_column(
@@ -207,9 +222,10 @@ class RoadmapAdaptationLog(Base):
     reason: Mapped[str] = mapped_column(String(255), nullable=False)
     trigger_type: Mapped[str] = mapped_column(
         String(50), nullable=False, default="assessment_result"
-    )  # "assessment_result", "skill_update", "manual_adapt"
+    )  # "assessment_result", "skill_update", "project_verified", "profile_change", "interview_feedback", "manual_adapt"
     changes_summary: Mapped[str] = mapped_column(Text, nullable=False)
     affected_skills: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

@@ -189,6 +189,16 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
+### PostgreSQL Integration Tests (Optional)
+These tests use an isolated test database and never the development database. If `TEST_DATABASE_URL` is not set, they are skipped.
+```powershell
+docker compose -f docker-compose.test.yml up -d
+cd backend
+$env:TEST_DATABASE_URL = "postgresql+psycopg://careeros_test:careeros_test@localhost:55432/careeros_test"
+.\.venv\Scripts\python.exe -m pytest tests/postgres -v
+```
+Do not run `docker compose down -v` and do not point `TEST_DATABASE_URL` at `careeros`.
+
 ### Frontend Tests & Production Build
 ```powershell
 cd frontend

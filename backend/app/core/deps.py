@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.security import decode_access_token
+from app.core.token_revocation import TokenRevocationError, is_token_revoked
 from app.models.user import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -26,6 +27,12 @@ def get_current_user(
         if not subject:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
         user_id = UUID(subject)
+        jti = payload.get("jti")
+        try:
+            if is_token_revoked(db, jti):
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has been revoked")
+        except TokenRevocationError as exc:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token") from exc
     except (jwt.PyJWTError, ValueError) as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token") from exc
 

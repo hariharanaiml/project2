@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -22,15 +23,18 @@ import { RoadmapDashboardPage } from "@/pages/RoadmapDashboardPage";
 import { RoadmapSetupPage } from "@/pages/RoadmapSetupPage";
 import { RoadmapTimelinePage } from "@/pages/RoadmapTimelinePage";
 import { SkillGapPage } from "@/pages/SkillGapPage";
+const SkillPassportPage = lazy(() => import("@/pages/SkillPassportPage"));
 import { SystemPage } from "@/pages/SystemPage";
 
 export default function App() {
   return (
     <AuthProvider>
       <Routes>
+        {/* Standalone Public Academic Broadsheet Landing Page */}
+        <Route path="/" element={<OverviewPage />} />
+
         <Route element={<AppLayout />}>
-          {/* Public pages */}
-          <Route path="/" element={<OverviewPage />} />
+          {/* Public System Diagnostics */}
           <Route path="/system" element={<SystemPage />} />
 
           {/* Auth pages (only accessible when not logged in) */}
@@ -123,6 +127,16 @@ export default function App() {
             element={
               <ProtectedRoute requireOnboarded={true}>
                 <MySkillsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/skill-passport"
+            element={
+              <ProtectedRoute requireOnboarded={true}>
+                <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading...</div>}>
+                  <SkillPassportPage />
+                </Suspense>
               </ProtectedRoute>
             }
           />

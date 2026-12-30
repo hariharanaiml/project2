@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.models.assessment import Assessment, AssessmentQuestion
 from app.models.career import CareerRole, RoleSkill, Skill
+from app.models.project import ProjectTemplate
+from app.services.project_seed_data import PROJECT_TEMPLATES_DATA
 from app.services.seed_data import ASSESSMENTS_DATA, CAREER_ROLES_DATA, SKILLS_DATA
 
 
@@ -140,5 +142,58 @@ def seed_phase2_data(db: Session) -> dict[str, int]:
                 existing_q.difficulty = q_data["difficulty"]
                 existing_q.explanation = q_data["explanation"]
 
+    counts["project_templates_created"] = seed_phase4_data(db, career_by_slug=career_by_slug, commit=False)
     db.commit()
     return counts
+
+
+def seed_phase4_data(
+    db: Session,
+    *,
+    career_by_slug: dict[str, CareerRole] | None = None,
+    commit: bool = True,
+) -> int:
+    """Idempotently seed structured Phase 4 project templates for all career roles."""
+    if career_by_slug is None:
+        careers = list(db.scalars(select(CareerRole)).all())
+        career_by_slug = {c.slug: c for c in careers}
+
+    created = 0
+    for tpl_data in PROJECT_TEMPLATES_DATA:
+        career = career_by_slug.get(tpl_data["career_slug"])
+        if career is None:
+            continue
+
+        existing = db.scalar(select(ProjectTemplate).where(ProjectTemplate.slug == tpl_data["slug"]))
+        if existing is None:
+            db.add(
+                ProjectTemplate(
+                    career_role_id=career.id,
+                    slug=tpl_data["slug"],
+                    title=tpl_data["title"],
+                    description=tpl_data["description"],
+                    difficulty=tpl_data["difficulty"],
+                    estimated_hours=tpl_data["estimated_hours"],
+                    suggested_tech_stack=tpl_data["suggested_tech_stack"],
+                    required_skill_slugs=tpl_data["required_skill_slugs"],
+                    developed_skill_slugs=tpl_data["developed_skill_slugs"],
+                    learning_outcomes=tpl_data["learning_outcomes"],
+                    default_milestones=tpl_data["default_milestones"],
+                )
+            )
+            created += 1
+        else:
+            existing.career_role_id = career.id
+            existing.title = tpl_data["title"]
+            existing.description = tpl_data["description"]
+            existing.difficulty = tpl_data["difficulty"]
+            existing.estimated_hours = tpl_data["estimated_hours"]
+            existing.suggested_tech_stack = tpl_data["suggested_tech_stack"]
+            existing.required_skill_slugs = tpl_data["required_skill_slugs"]
+            existing.developed_skill_slugs = tpl_data["developed_skill_slugs"]
+            existing.learning_outcomes = tpl_data["learning_outcomes"]
+            existing.default_milestones = tpl_data["default_milestones"]
+
+    if commit:
+        db.commit()
+    return created

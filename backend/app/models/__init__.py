@@ -5,6 +5,22 @@ from app.models.assessment import (
     AssessmentQuestion,
 )
 from app.models.career import CareerRole, RoleSkill, Skill
+from app.models.interview import (
+    MockInterviewAnswer,
+    MockInterviewQuestion,
+    MockInterviewSession,
+)
+from app.models.portfolio import CareerPortfolio, PortfolioShareLink
+from app.models.project import (
+    GitHubConnection,
+    ProjectAnalysis,
+    ProjectEvidenceSubmission,
+    ProjectMentorLog,
+    ProjectMilestone,
+    ProjectTemplate,
+    SkillEvidenceRecord,
+    StudentProject,
+)
 from app.models.roadmap import (
     Roadmap,
     RoadmapAdaptationLog,
@@ -14,11 +30,14 @@ from app.models.roadmap import (
     RoadmapResource,
     RoadmapRevision,
 )
+from app.models.simulator import SimulationScenario
+from app.models.revoked_token import RevokedAccessToken
 from app.models.student_profile import StudentProfile
 from app.models.student_skill import StudentSkill
 from app.models.user import User
 
 __all__ = [
+    "RevokedAccessToken",
     "User",
     "StudentProfile",
     "CareerRole",
@@ -36,4 +55,18 @@ __all__ = [
     "RoadmapAdaptationLog",
     "RoadmapRevision",
     "RoadmapEvent",
+    "ProjectTemplate",
+    "StudentProject",
+    "ProjectMilestone",
+    "ProjectEvidenceSubmission",
+    "SkillEvidenceRecord",
+    "GitHubConnection",
+    "ProjectAnalysis",
+    "ProjectMentorLog",
+    "SimulationScenario",
+    "MockInterviewSession",
+    "MockInterviewQuestion",
+    "MockInterviewAnswer",
+    "CareerPortfolio",
+    "PortfolioShareLink",
 ]

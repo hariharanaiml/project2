@@ -1,12 +1,13 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.rate_limit import enforce_ai_rate_limit
 from app.models.career import CareerRole, RoleSkill
 from app.models.user import User
 from app.schemas.intelligence import (
@@ -14,10 +15,23 @@ from app.schemas.intelligence import (
     SkillGapAnalysisResponse,
     StudentSkillPublic,
 )
+from app.schemas.project import (
+    EvidenceRejectRequest,
+    EvidenceVerifyRequest,
+    SkillEvidenceHistoryResponse,
+    SkillEvidenceRecordPublic,
+    SkillPassportSummary,
+)
 from app.services.ai_insights import enrich_career_match_insight, generate_skill_gap_insights
 from app.services.career_matching import compute_career_matches
 from app.services.skill_gap import calculate_skill_gaps
 from app.services.skill_intelligence import get_student_skill_snapshots, proficiency_label
+from app.services.skill_passport import (
+    get_skill_evidence_history,
+    get_student_skill_passport,
+    reject_candidate_evidence_record,
+    verify_candidate_evidence_record,
+)
 
 router = APIRouter()
 
@@ -44,7 +58,14 @@ def get_my_skills(
         )
         for snap in snapshots.values()
     ]
-    items.sort(key=lambda i: (not i.is_verified, -(i.proficiency_level or 0.0), i.skill_name))
+    items.sort(
+        key=lambda i: (
+            not i.is_verified,
+            -(i.proficiency_level or 0.0),
+            i.skill_name,
+            i.skill_slug,
+        )
+    )
     return items
 
 
@@ -54,8 +75,17 @@ def get_my_career_matches(
     db: Annotated[Session, Depends(get_db)],
 ) -> CareerMatchesResponse:
     """Return deterministic ranked career matches for the authenticated student."""
+    enforce_ai_rate_limit(
+        "career_matches",
+        user_id=current_user.id,
+        db=db,
+        require_provider=True,
+    )
     raw_matches = compute_career_matches(db, current_user.id)
-    enriched = [enrich_career_match_insight(m) for m in raw_matches]
+    enriched = [
+        enrich_career_match_insight(m, db=db, user_id=current_user.id)
+        for m in raw_matches
+    ]
     return CareerMatchesResponse(
         disclaimer=(
             "Match scores reflect your current skill evidence, declared interests, and career preference "
@@ -80,6 +110,12 @@ def get_my_career_skill_gaps(
     if career is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Career role not found")
 
+    enforce_ai_rate_limit(
+        "skill_gap_insights",
+        user_id=current_user.id,
+        db=db,
+        require_provider=True,
+    )
     snapshots = get_student_skill_snapshots(db, current_user.id)
     overall_gap, readiness_pct, coverage_pct, skills, priority_skills = calculate_skill_gaps(
         career, snapshots
@@ -90,6 +126,8 @@ def get_my_career_skill_gaps(
         evidence_coverage_pct=coverage_pct,
         skills=skills,
         priority_skills=priority_skills,
+        db=db,
+        user_id=current_user.id,
     )
 
     return SkillGapAnalysisResponse(
@@ -102,4 +140,71 @@ def get_my_career_skill_gaps(
         skills=skills,
         priority_skills=priority_skills,
         insights=insights,
+    )
+
+
+@router.get("/me/skill-passport", response_model=SkillPassportSummary)
+def get_my_skill_passport(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> SkillPassportSummary:
+    """Return the authenticated student's auditable Evidence-Based Skill Passport."""
+    return get_student_skill_passport(db, current_user.id, limit=limit, offset=offset)
+
+
+@router.get("/me/skill-passport/skills/{skill_id}", response_model=SkillEvidenceHistoryResponse)
+def get_my_skill_evidence_history(
+    skill_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> SkillEvidenceHistoryResponse:
+    """Return a paginated auditable evidence timeline for a single skill."""
+    return get_skill_evidence_history(
+        db,
+        user_id=current_user.id,
+        skill_id=skill_id,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.post(
+    "/me/skill-passport/records/{record_id}/verify",
+    response_model=SkillEvidenceRecordPublic,
+)
+def verify_my_skill_evidence_record(
+    record_id: UUID,
+    payload: EvidenceVerifyRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> SkillEvidenceRecordPublic:
+    """Promote candidate evidence to verified when corroborated by a completed project or assessment."""
+    return verify_candidate_evidence_record(
+        db,
+        record_id=record_id,
+        user_id=current_user.id,
+        payload=payload,
+    )
+
+
+@router.post(
+    "/me/skill-passport/records/{record_id}/reject",
+    response_model=SkillEvidenceRecordPublic,
+)
+def reject_my_skill_evidence_record(
+    record_id: UUID,
+    payload: EvidenceRejectRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> SkillEvidenceRecordPublic:
+    """Dismiss a candidate or unverified evidence record without altering verified skills."""
+    return reject_candidate_evidence_record(
+        db,
+        record_id=record_id,
+        user_id=current_user.id,
+        payload=payload,
     )

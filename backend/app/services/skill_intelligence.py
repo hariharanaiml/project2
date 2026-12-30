@@ -16,6 +16,7 @@ Evidence Hierarchy:
     `evidence_source="unknown"` rather than a confirmed zero.
 """
 
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID
@@ -28,6 +29,12 @@ from app.models.career import Skill
 from app.models.student_profile import StudentProfile
 from app.models.student_skill import StudentSkill
 from app.schemas.assessment import SkillAssessmentBreakdown
+from app.services.skill_passport import (
+    insert_or_get_student_skill,
+    lock_student_skill,
+    record_skill_evidence,
+    skill_evidence_lock,
+)
 
 SELF_REPORTED_BASELINE_PROFICIENCY = 1.5
 
@@ -143,6 +150,13 @@ def calculate_skill_proficiency_from_answers(
     return proficiency, correct_count, total_count, raw_accuracy_pct
 
 
+def _as_utc(value: datetime) -> datetime:
+    """Normalize naive SQLite timestamps to UTC for safe comparisons."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def update_student_skills_from_attempt(
     db: Session,
     user_id: UUID,
@@ -164,51 +178,84 @@ def update_student_skills_from_attempt(
     )
 
     now = attempt.submitted_at or datetime.now(timezone.utc)
+    attempt_ts = _as_utc(now)
     breakdowns: list[SkillAssessmentBreakdown] = []
 
-    for skill_id, skill_items in by_skill.items():
-        skill = skill_map[skill_id]
-        proficiency, correct_count, total_count, accuracy_pct = calculate_skill_proficiency_from_answers(
-            skill_items
+    def _is_stale(row: StudentSkill) -> bool:
+        # Only assessment/mixed snapshots carry an assessment timestamp that can
+        # make an incoming attempt stale. Project-created rows are never stale here.
+        return (
+            row.is_verified is True
+            and row.evidence_source in ("assessment", "mixed")
+            and row.last_assessed_at is not None
+            and _as_utc(row.last_assessed_at) > attempt_ts
         )
 
-        student_skill = db.scalar(
-            select(StudentSkill).where(
-                StudentSkill.user_id == user_id,
-                StudentSkill.skill_id == skill_id,
+    def _apply(row: StudentSkill) -> None:
+        row.proficiency_level = proficiency
+        row.evidence_source = evidence_source
+        row.is_verified = True
+        row.assessment_score_pct = accuracy_pct
+        row.last_assessed_at = now
+
+    with ExitStack() as stack:
+        for locked_skill_id in sorted(by_skill, key=str):
+            stack.enter_context(
+                skill_evidence_lock(db, user_id=user_id, skill_id=locked_skill_id)
             )
-        )
-        evidence_source = "mixed" if skill_id in self_reported_ids else "assessment"
 
-        if student_skill is None:
-            student_skill = StudentSkill(
+        for skill_id, skill_items in by_skill.items():
+            skill = skill_map[skill_id]
+            proficiency, correct_count, total_count, accuracy_pct = calculate_skill_proficiency_from_answers(
+                skill_items
+            )
+            evidence_source = "mixed" if skill_id in self_reported_ids else "assessment"
+
+            student_skill = lock_student_skill(db, user_id=user_id, skill_id=skill_id)
+            if student_skill is None:
+                student_skill, created = insert_or_get_student_skill(
+                    db,
+                    user_id=user_id,
+                    skill_id=skill_id,
+                    defaults={
+                        "proficiency_level": proficiency,
+                        "evidence_source": evidence_source,
+                        "is_verified": True,
+                        "assessment_score_pct": accuracy_pct,
+                        "last_assessed_at": now,
+                    },
+                )
+                if not created and not _is_stale(student_skill):
+                    # A concurrent writer created the row first; update under the lock.
+                    _apply(student_skill)
+            elif not _is_stale(student_skill):
+                # Never let an older assessment attempt overwrite newer verified state.
+                _apply(student_skill)
+
+            record_skill_evidence(
+                db,
                 user_id=user_id,
                 skill_id=skill_id,
+                evidence_source="assessment_verified",
+                verification_status="verified",
                 proficiency_level=proficiency,
-                evidence_source=evidence_source,
-                is_verified=True,
-                assessment_score_pct=accuracy_pct,
-                last_assessed_at=now,
+                confidence=min(1.0, round(0.65 + 0.08 * total_count, 2)),
+                related_assessment_attempt_id=attempt.id,
+                evidence_reference=f"assessment_attempt:{attempt.id}",
+                notes=f"Assessment accuracy {accuracy_pct:.1f}% ({correct_count}/{total_count} correct).",
             )
-            db.add(student_skill)
-        else:
-            student_skill.proficiency_level = proficiency
-            student_skill.evidence_source = evidence_source
-            student_skill.is_verified = True
-            student_skill.assessment_score_pct = accuracy_pct
-            student_skill.last_assessed_at = now
 
-        breakdowns.append(
-            SkillAssessmentBreakdown(
-                skill_id=skill_id,
-                skill_name=skill.name,
-                correct_count=correct_count,
-                total_count=total_count,
-                accuracy_pct=accuracy_pct,
-                calculated_proficiency=proficiency,
-                proficiency_label=proficiency_label(proficiency),
+            breakdowns.append(
+                SkillAssessmentBreakdown(
+                    skill_id=skill_id,
+                    skill_name=skill.name,
+                    correct_count=correct_count,
+                    total_count=total_count,
+                    accuracy_pct=accuracy_pct,
+                    calculated_proficiency=proficiency,
+                    proficiency_label=proficiency_label(proficiency),
+                )
             )
-        )
 
     db.flush()
     breakdowns.sort(key=lambda b: b.skill_name)

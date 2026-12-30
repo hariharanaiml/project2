@@ -10,7 +10,18 @@ from app.models import (  # noqa: F401
     AssessmentAnswer,
     AssessmentAttempt,
     AssessmentQuestion,
+    CareerPortfolio,
     CareerRole,
+    GitHubConnection,
+    MockInterviewAnswer,
+    MockInterviewQuestion,
+    MockInterviewSession,
+    PortfolioShareLink,
+    ProjectAnalysis,
+    ProjectEvidenceSubmission,
+    ProjectMentorLog,
+    ProjectMilestone,
+    ProjectTemplate,
     Roadmap,
     RoadmapAdaptationLog,
     RoadmapEvent,
@@ -19,8 +30,11 @@ from app.models import (  # noqa: F401
     RoadmapResource,
     RoadmapRevision,
     RoleSkill,
+    SimulationScenario,
     Skill,
+    SkillEvidenceRecord,
     StudentProfile,
+    StudentProject,
     StudentSkill,
     User,
 )
@@ -30,7 +44,7 @@ settings = get_settings()
 config.set_main_option("sqlalchemy.url", settings.database_url)
 
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 

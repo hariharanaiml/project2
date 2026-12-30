@@ -11,6 +11,19 @@ export default {
           800: "#f1f5f9",
           700: "#e2e8f0",
         },
+        folio: {
+          paper: "#F7F4EC",
+          cream: "#EFECE3",
+          surface: "#FFFFFF",
+          ink: "#111418",
+          secondary: "#2B323C",
+          cobalt: "#0F4C81",
+          "cobalt-dark": "#0A365C",
+          vermilion: "#B91C1C",
+          forest: "#14532D",
+          ochre: "#854D0E",
+          rule: "#C7BFB0",
+        },
         brand: {
           DEFAULT: "#635bdb",
           foreground: "#ffffff",
@@ -48,6 +61,8 @@ export default {
       fontFamily: {
         sans: ["Inter", "ui-sans-serif", "system-ui", "sans-serif"],
         display: ["Instrument Sans", "Inter", "ui-sans-serif", "sans-serif"],
+        editorial: ["Source Serif 4", "Georgia", "Cambria", "serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       borderRadius: {
         lg: "var(--radius)",

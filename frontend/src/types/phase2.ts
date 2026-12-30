@@ -222,6 +222,26 @@ export interface CareerGapInsight {
   source: "llm" | "deterministic_fallback";
 }
 
+export interface StudentProjectSummary {
+  id: string;
+  career_role_id: string;
+  career_title: string;
+  project_template_id: string | null;
+  title: string;
+  description: string;
+  difficulty: number;
+  status: string;
+  progress_pct: number;
+  estimated_hours: number;
+  tech_stack: string[];
+  repository_url: string | null;
+  demo_url: string | null;
+  milestone_count: number;
+  completed_milestone_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface SkillGapAnalysisResponse {
   career_role_id: string;
   career_title: string;

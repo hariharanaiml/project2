@@ -10,6 +10,7 @@ import type {
   CareerRoleDetail,
   CareerRoleSummary,
   SkillGapAnalysisResponse,
+  SkillPublic,
   StudentSkill,
 } from "@/types/phase2";
 
@@ -70,6 +71,10 @@ export function fetchMyAssessmentAttempts(): Promise<AssessmentAttemptSummary[]>
 
 export function fetchMySkills(): Promise<StudentSkill[]> {
   return apiClient<StudentSkill[]>("/api/v1/students/me/skills");
+}
+
+export function fetchAllSkills(): Promise<SkillPublic[]> {
+  return apiClient<SkillPublic[]>("/api/v1/skills");
 }
 
 export function fetchMyCareerMatches(): Promise<CareerMatchesResponse> {

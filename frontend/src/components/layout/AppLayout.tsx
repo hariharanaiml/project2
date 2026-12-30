@@ -18,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
@@ -29,6 +30,7 @@ import { cn } from "@/lib/utils";
 const availableNavItems = [
   { to: "/careers", label: "Explore Careers", icon: Compass },
   { to: "/skills", label: "Skill Intelligence", icon: Layers },
+  { to: "/skill-passport", label: "Skill Passport", icon: ShieldCheck },
   { to: "/assessments", label: "Assessments", icon: ClipboardCheck },
   { to: "/roadmaps", label: "Learning Roadmap", icon: Map },
   { to: "/projects", label: "Projects", icon: FolderKanban },
@@ -56,6 +58,7 @@ function currentPageLabel(pathname: string) {
   if (pathname.startsWith("/careers/")) return "Career details";
   if (pathname === "/career-matches") return "Career matches";
   if (pathname === "/skills") return "Skill intelligence";
+  if (pathname === "/skill-passport") return "Skill Passport";
   if (pathname === "/assessments") return "Assessments";
   if (pathname.startsWith("/assessments/attempts/")) return "Assessment results";
   if (pathname === "/roadmaps/setup") return "Create a roadmap";

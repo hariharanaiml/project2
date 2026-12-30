@@ -2,16 +2,23 @@ import { apiClient } from "@/lib/api";
 import type {
   RoadmapAdaptationLog,
   RoadmapDetail,
+  RoadmapEventPage,
   RoadmapGeneratePayload,
   RoadmapItem,
   RoadmapItemStatusUpdatePayload,
   RoadmapPhase,
+  RoadmapRevisionPage,
   RoadmapSummary,
 } from "@/types/roadmap";
 
 export function generateRoadmap(payload: RoadmapGeneratePayload): Promise<RoadmapDetail> {
+  const headers: Record<string, string> = {};
+  if (payload.idempotency_key) {
+    headers["Idempotency-Key"] = payload.idempotency_key;
+  }
   return apiClient<RoadmapDetail>("/api/v1/roadmaps/generate", {
     method: "POST",
+    headers,
     body: payload,
   });
 }
@@ -84,4 +91,30 @@ export function adaptRoadmap(roadmapId: string, reason?: string): Promise<Roadma
 
 export function fetchRoadmapHistory(roadmapId: string): Promise<RoadmapAdaptationLog[]> {
   return apiClient<RoadmapAdaptationLog[]>(`/api/v1/roadmaps/${roadmapId}/history`);
+}
+
+export function fetchRoadmapRevisions(
+  roadmapId: string,
+  params?: { limit?: number; offset?: number },
+): Promise<RoadmapRevisionPage> {
+  const qs = new URLSearchParams();
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString();
+  return apiClient<RoadmapRevisionPage>(
+    `/api/v1/roadmaps/${roadmapId}/revisions${query ? `?${query}` : ""}`,
+  );
+}
+
+export function fetchRoadmapEvents(
+  roadmapId: string,
+  params?: { limit?: number; offset?: number },
+): Promise<RoadmapEventPage> {
+  const qs = new URLSearchParams();
+  if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString();
+  return apiClient<RoadmapEventPage>(
+    `/api/v1/roadmaps/${roadmapId}/events${query ? `?${query}` : ""}`,
+  );
 }

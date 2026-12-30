@@ -67,6 +67,10 @@ class RoadmapProgressStats(BaseModel):
     completed_hours: float
     remaining_hours: float
     weekly_workload_hours: float
+    available_weekly_hours: float = 0.0
+    is_overloaded: bool = False
+    overload_hours_per_week: float = 0.0
+    workload_status: str = "within_budget"
     active_phase_index: int
 
 
@@ -120,6 +124,22 @@ class RoadmapSummary(BaseModel):
     created_at: datetime
 
 
+class RoadmapRevisionPage(BaseModel):
+    items: list[RoadmapRevisionPublic] = Field(default_factory=list)
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+
+
+class RoadmapEventPage(BaseModel):
+    items: list[RoadmapEventPublic] = Field(default_factory=list)
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+
+
 class RoadmapDetail(BaseModel):
     id: UUID
     user_id: UUID
@@ -141,6 +161,13 @@ class RoadmapDetail(BaseModel):
     latest_adaptation: RoadmapAdaptationLogPublic | None = None
     revisions: list[RoadmapRevisionPublic] = Field(default_factory=list)
     recent_events: list[RoadmapEventPublic] = Field(default_factory=list)
+    # Pagination metadata for the bounded history preview included in detail.
+    revisions_total: int = 0
+    revisions_limit: int = 20
+    revisions_has_more: bool = False
+    events_total: int = 0
+    events_limit: int = 20
+    events_has_more: bool = False
 
 
 class RoadmapGenerateRequest(BaseModel):
@@ -164,3 +191,8 @@ class RoadmapAdaptRequest(BaseModel):
         default="Update roadmap according to latest technical assessment results and evidence",
         max_length=255,
     )
+    new_weekly_learning_hours: int | None = Field(default=None, ge=1, le=80)
+    new_target_timeline_weeks: int | None = Field(default=None, ge=2, le=52)
+    new_career_role_id: UUID | None = None
+    focus_skill_slugs: list[str] = Field(default_factory=list)
+    idempotency_key: str | None = Field(default=None, max_length=128)

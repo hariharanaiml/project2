@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
@@ -38,6 +38,15 @@ export function RoadmapSetupPage() {
   const [loadingSkillGaps, setLoadingSkillGaps] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const generateLockRef = useRef(false);
+
+  const idempotencyKey = useMemo(() => {
+    const suffix =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    return `roadmap-gen-${selectedCareerId || "none"}-${weeklyHours}-${timelineWeeks}-${suffix}`;
+  }, [selectedCareerId, weeklyHours, timelineWeeks]);
 
   // Load career catalogue
   useEffect(() => {
@@ -98,7 +107,8 @@ export function RoadmapSetupPage() {
   }, [selectedCareerId]);
 
   const handleGenerate = async () => {
-    if (!selectedCareerId) return;
+    if (!selectedCareerId || generateLockRef.current || generating) return;
+    generateLockRef.current = true;
     setGenerating(true);
     setError(null);
 
@@ -107,11 +117,14 @@ export function RoadmapSetupPage() {
         career_role_id: selectedCareerId,
         weekly_learning_hours: weeklyHours,
         target_timeline_weeks: timelineWeeks,
+        idempotency_key: idempotencyKey,
       });
       navigate(`/roadmaps/${roadmap.id}`, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to generate roadmap");
       setGenerating(false);
+    } finally {
+      generateLockRef.current = false;
     }
   };
 

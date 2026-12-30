@@ -4,9 +4,9 @@ services:
     container_name: careeros-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: careeros
-      POSTGRES_PASSWORD: careeros
-      POSTGRES_DB: careeros
+      POSTGRES_USER: ${POSTGRES_USER:-careeros}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-careeros}
+      POSTGRES_DB: ${POSTGRES_DB:-careeros}
     ports:
       - "5433:5432"
     volumes:
@@ -16,6 +16,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: careeros-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-careeros}:${POSTGRES_PASSWORD:-careeros}@db:5432/${POSTGRES_DB:-careeros}
+    ports:
+      - "8000:8000"
 
 volumes:
   postgres_data:
