@@ -331,8 +331,8 @@ jobs:
       - name: Build backend image (no push)
         uses: docker/build-push-action@v6
         with:
-          context: backend
-          file: Dockerfile
+          context: ./backend
+          file: ./backend/Dockerfile
           push: false
           load: true
           tags: careeros-backend:ci
